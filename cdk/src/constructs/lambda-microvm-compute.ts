@@ -38,12 +38,12 @@ import { Construct } from 'constructs';
 // than duplicating it. The module is a dependency-free pair of pure constants
 // (no AWS SDK, no Lambda-runtime code), so pulling it into the CDK app tree
 // costs nothing and cannot drift.
-import { AgentMemory } from './agent-memory';
-import { AgentSessionRole } from './agent-session-role';
-import { inferenceProfileId, resolveBedrockGeoRegion, resolveBedrockModelIds } from './bedrock-models';
 import sharedConstants from '../../../contracts/constants.json';
 import { CHANNEL_OAUTH_SECRET_PATTERNS } from '../deployment/features';
 import { LAMBDA_MICROVM_SUPPORTED_REGIONS, isLambdaMicrovmRegionSupported } from '../handlers/shared/microvm-regions';
+import { AgentMemory } from './agent-memory';
+import { AgentSessionRole } from './agent-session-role';
+import { inferenceProfileId, resolveBedrockGeoRegion, resolveBedrockModelIds } from './bedrock-models';
 
 /**
  * Lifecycle expiry for MicroVM `/run` hook payloads, in days.
