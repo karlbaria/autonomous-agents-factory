@@ -807,6 +807,8 @@ The upstream integ, deploy and Documentation workflows are disabled on the fork.
 - **React Router v7 future-flag warnings in factory-shop tests.**
 - ~~**Probes should test through public entry points** (render the app at a route, or call the HTTP API), not internal modules, to cut false probe failures.~~ Done in [#106](https://github.com/karlbaria/autonomous-agents-factory/pull/106) (Task 15 §15).
 - **Flaky web-console timing tests** (`NewTaskPage` 'checks the form before sending anything', `TaskDetailPage` 'keeps fetching briefly after a task finishes') each failed once and passed on rerun. The `TaskDetailPage` failure was in a local `mise run build` on the #106 branch (2026-11-26). The `NewTaskPage` failure isn't in the logs reviewed for this entry.
+- **[#108](https://github.com/karlbaria/autonomous-agents-factory/issues/108) npm tar:** re-check monthly.
+- **[#109](https://github.com/karlbaria/autonomous-agents-factory/issues/109) Node 26 migration** before 2027-01-08.
 - **Watchdog: re-read the inherited hold just before merging** (Task 15 §14).
 - **Live-verify chain inheritance** (flag request in the story text, not the technical notes) (Task 15 §14).
 
@@ -1089,3 +1091,21 @@ All three were submitted from Slack against `karlbaria/factory-shop`.
   - **The bag probes committed in #85 and #86 render `App` through `MemoryRouter`.** They also import `getProducts` from `../store/catalog.js` for test data. That module existed on the base branch, so the name wasn't a guess, but the probes have no reason comment for the import. Whether the stories name `catalog.js` isn't confirmed.
   - **Not confirmed:** this log doesn't record when #106 was deployed. That #85–#88 ran on the new prompt is inferred from their probes, not checked against the deployed image.
 - **Tag.** `known-good-task15-probes` at the commit of this entry.
+
+### 16. Dependency advisories (#107, #110)
+
+- **Why ([#107](https://github.com/karlbaria/autonomous-agents-factory/issues/107)).** `mise run security:deps` failed on `main` with 22 newly published advisories in `yarn.lock`, `agent/uv.lock` and the Forge app's `package-lock.json`: 1 critical, 5 high and 16 medium. Two ignore entries in `osv-scanner.toml` had also expired.
+- **Fixed: 20 of 22 ([#110](https://github.com/karlbaria/autonomous-agents-factory/pull/110), merged 2026-12-09 17:57 UTC).** Each floor is the lowest fixed version.
+  - `cross-spawn` 7.0.6 → 7.1.2, including the critical GHSA-ghv9-86vm-4v8m (root resolution `^7.1.1`).
+  - `ws` 8.21.0 → 8.23.1 (`cdk/package.json` `^8.23.0`).
+  - glob 14.0.3 → 14.0.9 (resolutions and Forge overrides `^14.0.6`).
+  - glob 7.2.3 → 14.0.9: `test-exclude` 6 → 8 under `babel-plugin-istanbul`, with glob `^14.0.6` and minimatch `^11.0.8` under it.
+  - minimatch 11.0.4 → 11.0.12 (resolutions and Forge overrides `^11.0.8`).
+  - minimatch 10.2.6 → 11.0.12 (`eslint-plugin-import-x` `^4.19.0` in `cdk` and `cli`; its import-order rule changed, and the `--fix` output was committed separately).
+  - `opentelemetry-api` and `opentelemetry-propagator-jaeger` 1.42.1 → 1.45.2, through `aws-opentelemetry-distro` 0.18.0 → 0.23.0.
+- **Ignored: 2 of 22, until 2027-01-08.** GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 are in the minimatch 10.2.5 bundled inside `aws-cdk-lib` 2.261.0. `aws-cdk-lib` 2.278.0 bundles a fixed minimatch, but it also adds `nodejs26.x`, so cdk-nag `AwsSolutions-L1` fails the synth for all 59 `nodejs24.x` functions. The entries go once the Node 26 migration lands ([#109](https://github.com/karlbaria/autonomous-agents-factory/issues/109)). The expired deepmerge and OpenTelemetry entries were removed.
+- **Not fixed: npm's bundled `tar` in the agent image ([#108](https://github.com/karlbaria/autonomous-agents-factory/issues/108)).** Trivy finds 22 HIGH CVEs in `tar` 7.5.22 inside npm. No ignore was added, because no npm release ships a fixed `tar` yet: npm 10.9.11, 11.19.1, 11.21.3 (bundled with Node 24.24.0) and 12.2.3 all bundle 7.5.22. So dropping or pinning `npm install -g npm@latest` doesn't help. `mise run security` fails only in `agent:security:image` until an npm release bundles `tar` 8.
+- **No IAM or resource changes.** Synths of `main` and the branch had identical IAM resources and resource type counts. What changed: the Lambda code asset hashes of 29 functions, the agent image tag, and the IDs that change on every synth.
+- **OpenTelemetry after deploy.** The release notes for 0.19.0–0.23.0 needed no code change. The owner checked after deploy: task `01M9E0K6Q4VM9N06RPK5JQ9MMG` completed, and its spans appear in the CloudWatch `aws/spans` log group (Transaction Search). Classic X-Ray `batch-get-traces` isn't where to look.
+- **Dependabot alerts** are enabled on both `autonomous-agents-factory` and `factory-shop`.
+- **Tag.** `known-good-task15-deps` at the commit of this entry.
