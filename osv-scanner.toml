@@ -5,7 +5,7 @@
 [[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2027-01-08
-reason = "minimatch 10.2.5 bundled inside aws-cdk-lib 2.261.0 (bundleDependencies: resolutions cannot replace it). It matches only repository-controlled patterns at synth time. aws-cdk-lib 2.278.0 bundles ^11.0.9, but it adds nodejs26.x, so cdk-nag AwsSolutions-L1 fails all 59 nodejs24.x Lambdas. Remove when the Node 26 migration (separate issue) lands with aws-cdk-lib >= 2.278.0. Every other minimatch copy is >= 11.0.8 (resolutions, eslint-plugin-import-x 4.19.0)."
+reason = "minimatch 10.2.5 bundled inside aws-cdk-lib 2.261.0 (bundleDependencies: resolutions cannot replace it). It matches only repository-controlled patterns at synth time. aws-cdk-lib 2.278.0 bundles ^11.0.9, but it adds nodejs26.x, so cdk-nag AwsSolutions-L1 fails all 59 nodejs24.x Lambdas. Remove when the Node 26 migration (#109) lands with aws-cdk-lib >= 2.278.0. Every other minimatch copy is >= 11.0.8 (resolutions, eslint-plugin-import-x 4.19.0)."
 
 [[IgnoredVulns]]
 id = "GHSA-c859-jr93-m5j4"
