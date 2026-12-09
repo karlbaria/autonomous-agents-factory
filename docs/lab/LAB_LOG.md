@@ -805,7 +805,8 @@ The upstream integ, deploy and Documentation workflows are disabled on the fork.
 - **Onboarded-repo filter for Slack repo detection** (needs events-Lambda read access to RepoConfig). Deferred from [#92](https://github.com/karlbaria/autonomous-agents-factory/issues/92) (Task 15 §12).
 - **Screenshot links on auto-tracked (Slack/CLI) Jira cards,** if missing.
 - **React Router v7 future-flag warnings in factory-shop tests.**
-- **Probes should test through public entry points** (render the app at a route, or call the HTTP API), not internal modules, to cut false probe failures.
+- ~~**Probes should test through public entry points** (render the app at a route, or call the HTTP API), not internal modules, to cut false probe failures.~~ Done in [#106](https://github.com/karlbaria/autonomous-agents-factory/pull/106) (Task 15 §15).
+- **Flaky web-console timing tests** (`NewTaskPage` 'checks the form before sending anything', `TaskDetailPage` 'keeps fetching briefly after a task finishes') each failed once and passed on rerun. The `TaskDetailPage` failure was in a local `mise run build` on the #106 branch (2026-11-26). The `NewTaskPage` failure isn't in the logs reviewed for this entry.
 - **Watchdog: re-read the inherited hold just before merging** (Task 15 §14).
 - **Live-verify chain inheritance** (flag request in the story text, not the technical notes) (Task 15 §14).
 
@@ -1054,3 +1055,37 @@ All three were submitted from Slack against `karlbaria/factory-shop`.
   - **Result.** `main`'s `frontend/`, `backend/` and `infra/` still match `demo-baseline`. #81–#84 were later closed unmerged.
   - **What is verified.** The integration hold was verified live. Chain inheritance is covered by #104's tests but hasn't been seen live yet.
 - **Tag.** `known-good-task15-merge-gate` at the commit of this entry.
+
+### 15. Probes through public entry points (#105, #106)
+
+- **Why ([#105](https://github.com/karlbaria/autonomous-agents-factory/issues/105)).** In the earlier bag builds, most probe failures came from probes guessing internal file and function names that the coder had named differently (for example `import { addItem } from '../store/bag/bagStore.js'`). Working code failed those probes, and reviewers had to waive them.
+- **What shipped ([#106](https://github.com/karlbaria/autonomous-agents-factory/pull/106), closes #105, merged 2026-11-26 17:11 UTC).** CI passed: `build`, `security-pr` and `pull-request-lint`.
+  - Probes test the way a user or caller would. Frontend probes render the app through its router at a route and use role or label queries and clicks. Backend probes use the framework's test client (FastAPI: `TestClient(app)`).
+  - Importing a module is allowed only when the story names it, with the reason in a comment in the probe.
+  - The reviewer treats a probe that imports an internal module the story doesn't name as invalid by default.
+  - The probe writer gets only the routes and endpoints the diff adds (new `agent/src/review/routes.py`, which replaces `signatures.py`). It no longer gets function names or signatures.
+  - ADR-025 is updated.
+  - No IAM or resource changes. Synths of the branch and of `main` had identical IAM resources. The only change from #106 was the agent image tag; the guardrail and orchestrator version IDs change on every synth.
+- **Live check: the next shopping-bag build ([factory-shop#85](https://github.com/karlbaria/factory-shop/pull/85)–[#88](https://github.com/karlbaria/factory-shop/pull/88), 2026-11-29).** Counts are from round 1 in the PR bodies.
+
+  | PR | Probes | Passed | Waived | Failing, not waived |
+  |----|--------|--------|--------|---------------------|
+  | #85 (SHOP-72, add to bag) | 8 | 7 | 1 | 0 |
+  | #86 (SHOP-73, bag page) | 8 | 3 | 3 | 2 |
+  | #87 (SHOP-74, Undo) | 6 | 4 | 2 | 0 |
+  | #88 (integration) | 8 | 3 | 5 | 0 |
+  | **Total** | **30** | **17** | **11** | **2** |
+
+  - **#86's two failures, not waived, were a real bug:** at quantity 1, the minus button and the Remove button had the same accessible name. The round was NOT_READY, and round 2 was READY with 1 of 3 probes passing and 2 waived.
+  - **Names describe user behaviour,** for example `add-to-bag-with-size`, `header-bag-count`, `bag-page-subtotal` and `bag-undo-restores-line`. The exceptions are `bagStore-helpers.test.js` (#85) and `bag.page.test.jsx` (#86, round 2).
+  - **No waiver was for a guessed internal name.** The waiver reasons were:
+    - an unscoped `getByRole('list')` that also found the header lists;
+    - expecting "Decrease" at quantity 1, against D6;
+    - `within` used without being imported;
+    - a synchronous query before the catalogue had loaded;
+    - exact-text matches.
+
+    The one probe that imported internal helpers (`bagStore-helpers.test.js`) said they were named in the requirements. It failed because it called `restoreLine()` wrongly.
+  - **The bag probes committed in #85 and #86 render `App` through `MemoryRouter`.** They also import `getProducts` from `../store/catalog.js` for test data. That module existed on the base branch, so the name wasn't a guess, but the probes have no reason comment for the import. Whether the stories name `catalog.js` isn't confirmed.
+  - **Not confirmed:** this log doesn't record when #106 was deployed. That #85–#88 ran on the new prompt is inferred from their probes, not checked against the deployed image.
+- **Tag.** `known-good-task15-probes` at the commit of this entry.
