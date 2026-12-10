@@ -2,6 +2,8 @@
 
 Session notes for the software-factory lab (see `docs/lab/FACTORY_PLAN.md` for the task breakdown and the decisions log).
 
+> **Open items:** from 2026-12-10, open items are tracked in [FACTORY_PLAN.md ## Backlog](./FACTORY_PLAN.md#backlog) ([#111](https://github.com/karlbaria/autonomous-agents-factory/issues/111)). The per-task "Open items" lists below are history; items moved there are marked **→ Backlog**.
+
 ## Task 1: Fork, fix local tooling, and run locally
 
 ### 1. What was done, and where it differed from the plan
@@ -69,7 +71,7 @@ AWS_PROFILE=factory-bedrock AWS_REGION=us-east-2 \
 ### 5. Open items
 
 - **[#3](https://github.com/karlbaria/autonomous-agents-factory/issues/3)** — 5 HIGH/CRITICAL CVEs in the vendored `uv` binary (`agent/Dockerfile`). Fix first in Task 2, before any deploy.
-- **Branch protection** — `main` on this fork has **no branch protection** (`gh api repos/.../branches/main/protection` → 404). `.mergify.yml`'s queue conditions (`#approved-reviews-by>=1`, `status-success=build`) are therefore not enforced by GitHub itself; PR #2 merged in ~2 minutes with no recorded review. Decide whether to turn on branch protection (require the `build` check, require 1 review) for this fork, or accept solo-owner merges as-is.
+- **Branch protection** — `main` on this fork has **no branch protection** (`gh api repos/.../branches/main/protection` → 404). `.mergify.yml`'s queue conditions (`#approved-reviews-by>=1`, `status-success=build`) are therefore not enforced by GitHub itself; PR #2 merged in ~2 minutes with no recorded review. Decide whether to turn on branch protection (require the `build` check, require 1 review) for this fork, or accept solo-owner merges as-is. **→ Backlog**
 - **Workflows review** — the repo's `.github/workflows/` (auto-approve, build, deploy, integ, security, security-pr, upgrade-main, monthly-repo-metrics, pull-request-lint, docs) haven't been reviewed for fit with a personal, lab-use fork (e.g. scheduled upgrade PRs, metrics reporting, deploy triggers) — worth a pass before Task 2's deploy.
 - **Image size** — the local `bgagent-local` image is 2616 MB, over AgentCore's 2048 MB runtime limit. Not a blocker for local `run.sh` use, but needs addressing before Task 2 deploys to AgentCore.
 
@@ -139,7 +141,7 @@ aws cloudformation describe-stacks --stack-name backgroundagent-dev-factory --re
 ### 5. Open items
 
 - ~~Tag `project=software-factory` not yet applied~~ — **done.** Applied via a direct `mise //cdk:deploy -- ... --tags project=software-factory` (the owner ran it; this session's Bash tool was denied by Claude Code's own permission classifier — see Problems). Combined with the X-Ray tracing deploy below in one command.
-- **Least-privilege CDK bootstrap with a separate qualifier (ADR-002)** — the account's `CDKToolkit` is the vanilla default (`AdministratorAccess` execution role); ABCA's own scoped policy bundle isn't in use. Do before team use, not needed for solo lab use today.
+- **Least-privilege CDK bootstrap with a separate qualifier (ADR-002)** — the account's `CDKToolkit` is the vanilla default (`AdministratorAccess` execution role); ABCA's own scoped policy bundle isn't in use. Do before team use, not needed for solo lab use today. **→ Backlog**
 - ~~`docs/lab/FACTORY_TOUR.md` not yet written~~ — **done**, see `docs/lab/FACTORY_TOUR.md`.
 - ~~Demo run once, but the build gate was a false positive~~ — **rerun, with a real gate this time.** See Demo results (second run) below.
 - ~~X-Ray trace missing~~ — **root-caused and fixed.** `cdk/src/stacks/agent.ts`'s `agentcore.Runtime` never set `tracingEnabled` (defaults `false`); the account-level prerequisite the code's own comment worried about (`UpdateTraceSegmentDestination`) was already `ACTIVE`. Filed as #6, fixed in PR #7 (`autonomous-agents-factory`), merged and deployed. Confirmed working — see Demo results (second run).
@@ -248,7 +250,7 @@ Reactions and thread messages (:eyes: → :hourglass_flowing_sand: → :white_ch
 ### 4. Open items
 
 - ~~Jira and Linear remain deferred~~ — **Jira done**, see Task 2b (continued) below. **Linear remains deferred** — no new session scheduled yet; do the same new-app-per-stack pattern when picked up.
-- **"Shoof"/`/bgagent` hardcoding (see Problems #5 above)** — real ABCA bug, not a lab-specific issue. Worth its own approved GitHub issue before editing; not done this session.
+- **"Shoof"/`/bgagent` hardcoding (see Problems #5 above)** — real ABCA bug, not a lab-specific issue. Worth its own approved GitHub issue before editing; not done this session. **→ Backlog**
 - **Generated Slack app icon** is a local-only PNG (`/tmp/jarvis-icon/jarvis-icon-v2.png`), not committed anywhere — re-generate if needed, or save a copy outside `/tmp` if it should survive a reboot.
 
 ## Task 2b (continued): Connect Jira to `backgroundagent-dev-factory` only
@@ -296,7 +298,7 @@ Filed a new issue directly on the owner's existing "Software Factory Agents" Jir
 
 - **Linear remains deferred.** Already deployed on `backgroundagent-dev-factory` (Task 2's all-features install), no app/connection created yet. Same new-app-per-stack pattern applies when picked up.
 - **The stock `backgroundagent-dev` stack must never be connected to this Jira site (`karlvb.atlassian.net`, `cloud_id = 05c31df8-daa2-42f3-a976-d0d5037a2e42`).** The trigger label defaults to plain `bgagent` and is not stack-qualified — `bgagent jira map` lets the operator override it per project mapping, but nothing forces a different label across stacks, so a second stack mapped on this same site could trigger ambiguously or collide on a shared label. Separately, admin-console webhooks (the kind created here) carry no `cloudId` in their payload, and `bgagent jira setup` already refuses to configure a second *active* tenant through this flow for exactly that reason — but that refusal is a safety net, not a substitute for the rule itself: treat this Jira site as exclusively bound to `backgroundagent-dev-factory`, the same way Slack's workspace is shared but each stack got its own distinctly-named app (Task 2b above).
-- **Found another cross-cutting hardcoding bug, same category as #9 (Slack's "Shoof"):** the shared localhost OAuth callback page (`cli/src/oauth-callback-server.ts`) hardcodes "✓ Linear authorized" and "Re-run `bgagent linear setup`" regardless of which integration is actually running — so `bgagent jira setup`'s browser redirect showed "Linear authorized" instead of Jira. Cosmetic only; the actual OAuth capture worked correctly. Filed as [#10](https://github.com/karlbaria/autonomous-agents-factory/issues/10), not fixed this session per the issue-first flow.
+- **Found another cross-cutting hardcoding bug, same category as #9 (Slack's "Shoof"):** the shared localhost OAuth callback page (`cli/src/oauth-callback-server.ts`) hardcodes "✓ Linear authorized" and "Re-run `bgagent linear setup`" regardless of which integration is actually running — so `bgagent jira setup`'s browser redirect showed "Linear authorized" instead of Jira. Cosmetic only; the actual OAuth capture worked correctly. Filed as [#10](https://github.com/karlbaria/autonomous-agents-factory/issues/10), not fixed this session per the issue-first flow. **→ Backlog**
 - **Emergency off-switch (manual, human only, never automated):** disable the Jarvis Slack app or remove the `bgagent` label in Jira.
 
 ## Task 3: Safe multiple agent calls per task (refactor, no behaviour change)
@@ -459,9 +461,9 @@ PR [autonomous-agents-factory#23](https://github.com/karlbaria/autonomous-agents
 ### 4. Open items
 
 - [factory-sandbox-py#48](https://github.com/karlbaria/factory-sandbox-py/pull/48) is the clean two-round demo PR — left open for the owner to review/merge. The six clean-first-pass PRs (#34, #36, #38, #40, #42, #44) and the two smoke-test PRs (#55, #56) are also open, worth a cleanup pass next time that repo is touched.
-- [autonomous-agents-factory#22](https://github.com/karlbaria/autonomous-agents-factory/issues/22) — `ensure_pr`'s "already exists" lookup doesn't check PR state before appending to a closed PR — open, not fixed this session.
-- `on_unresolved: fail` is tested at the `review.backend`/`pipeline._apply_unresolved_review_failure`/`workflow.runner._handle_review_and_fix` levels (run_agent mocked throughout) but not demonstrated live — the local demo's seeded flaw resolved within `max_iterations: 2`, so the unresolved path never ran for real.
-- Task 5's demo needed a hand-seeded flaw rather than an organic one: six attempts at genuinely hard, novel numeric edge cases (including one with an explicit buggy-shortcut instruction) all came back correct from the coder on the first pass. Worth remembering for Task 8 (coder eval) — this lab's coder model is a high bar to trip up organically.
+- [autonomous-agents-factory#22](https://github.com/karlbaria/autonomous-agents-factory/issues/22) — `ensure_pr`'s "already exists" lookup doesn't check PR state before appending to a closed PR — open, not fixed this session. **→ Backlog**
+- `on_unresolved: fail` is tested at the `review.backend`/`pipeline._apply_unresolved_review_failure`/`workflow.runner._handle_review_and_fix` levels (run_agent mocked throughout) but not demonstrated live — the local demo's seeded flaw resolved within `max_iterations: 2`, so the unresolved path never ran for real. **→ Backlog**
+- Task 5's demo needed a hand-seeded flaw rather than an organic one: six attempts at genuinely hard, novel numeric edge cases (including one with an explicit buggy-shortcut instruction) all came back correct from the coder on the first pass. Worth remembering for Task 8 (coder eval) — this lab's coder model is a high bar to trip up organically. **→ Backlog**
 
 ## Task 15.5: Add a second target app repo, `factory-shop`
 
@@ -558,7 +560,7 @@ Supersedes PR 1's `known-good-task13a`; this is the tag for the completed Task 1
 
 ### Open items
 
-- `SHOP`'s Jira workflow has no review-status column; the PR-opened transition lands on In Progress there until the owner adds one.
+- `SHOP`'s Jira workflow has no review-status column; the PR-opened transition lands on In Progress there until the owner adds one. **→ Backlog**
 - Task 14 (Confluence publishing) and Task 15 (feature-planning workflow) are next, both depending on Task 13.
 
 ## Task 16: IaC and pipeline deploys for the target app repo
@@ -602,10 +604,10 @@ Tags the completed Task 16: both original PRs (#8, #37), the OIDC subject fix (#
 
 ### Open items
 
-- [autonomous-agents-factory#42](https://github.com/karlbaria/autonomous-agents-factory/issues/42) — the agent still authenticates to GitHub as the owner's own PAT; required approvals on `protect-main` are stuck at 0 until it has its own identity. Tracked, not implemented.
-- `factory-shop`'s GitHub Actions runs carry a Node.js 20 deprecation annotation: `actions/checkout@v4`, `actions/setup-node@v4`, `actions/setup-python@v5`, and `jdx/mise-action@v2` all still target Node 20 and are being forced onto Node 24 runners in the meantime. Not urgent — GitHub is doing the forcing — but these action versions should be bumped before GitHub stops doing that for them. Filed as [factory-shop#34](https://github.com/karlbaria/factory-shop/issues/34).
-- The main ABCA CloudFormation stack is at 475/490 resources, approaching CloudFormation's hard 500-resources-per-stack ceiling. Nothing failing yet, but the next few tasks that add resources to this stack should watch this number, and a nested-stack split is worth planning before it's an emergency. Filed as [autonomous-agents-factory#53](https://github.com/karlbaria/autonomous-agents-factory/issues/53): remove the unused Linear feature first, plan a nested-stack split only if the limit is approached again.
-- `factory-shop-backend` ships one demo resource (the `ProductsTable`) that the FastAPI app doesn't read from or write to yet — wiring the app to real backend infrastructure is later work, not part of proving the write-IaC/pipeline-deploys loop itself.
+- [autonomous-agents-factory#42](https://github.com/karlbaria/autonomous-agents-factory/issues/42) — the agent still authenticates to GitHub as the owner's own PAT; required approvals on `protect-main` are stuck at 0 until it has its own identity. Tracked, not implemented. **→ Backlog**
+- `factory-shop`'s GitHub Actions runs carry a Node.js 20 deprecation annotation: `actions/checkout@v4`, `actions/setup-node@v4`, `actions/setup-python@v5`, and `jdx/mise-action@v2` all still target Node 20 and are being forced onto Node 24 runners in the meantime. Not urgent — GitHub is doing the forcing — but these action versions should be bumped before GitHub stops doing that for them. Filed as [factory-shop#34](https://github.com/karlbaria/factory-shop/issues/34). **→ Backlog**
+- The main ABCA CloudFormation stack is at 475/490 resources, approaching CloudFormation's hard 500-resources-per-stack ceiling. Nothing failing yet, but the next few tasks that add resources to this stack should watch this number, and a nested-stack split is worth planning before it's an emergency. Filed as [autonomous-agents-factory#53](https://github.com/karlbaria/autonomous-agents-factory/issues/53): remove the unused Linear feature first, plan a nested-stack split only if the limit is approached again. **→ Backlog**
+- `factory-shop-backend` ships one demo resource (the `ProductsTable`) that the FastAPI app doesn't read from or write to yet — wiring the app to real backend infrastructure is later work, not part of proving the write-IaC/pipeline-deploys loop itself. **→ Backlog**
 
 ## Task 17: Preview smoke test and opt-in auto-merge on green
 
@@ -662,9 +664,9 @@ Tags the completed Task 17: the `factory/review` status ([#47](https://github.co
 
 ### Open items
 
-- [autonomous-agents-factory#42](https://github.com/karlbaria/autonomous-agents-factory/issues/42) — still open. Partially narrowed by this task in one respect: the watchdog merges as `github-actions[bot]`, a different identity from the PAT that authors agent PRs, so a merge and its PR at least carry different actors today — but `protect-main`'s required approvals are still stuck at 0 for the reason #42 already names, and nothing here gives the watchdog an actual review to check.
-- No Jira write for an auto-merge in v1 (ADR-028's Fork point 3) — the merge record is `factory/auto-merge` alone. Extending the existing PR-merged → Jira-transition path to watchdog-authored merges is left for later. Filed as [factory-shop#35](https://github.com/karlbaria/factory-shop/issues/35).
-- `watchdog.yml` is self-contained to `factory-shop`, not a reusable/callable workflow (ADR-028's Fork point 1) — onboarding a second app repo the same way means copying it, not calling it.
+- [autonomous-agents-factory#42](https://github.com/karlbaria/autonomous-agents-factory/issues/42) — still open. Partially narrowed by this task in one respect: the watchdog merges as `github-actions[bot]`, a different identity from the PAT that authors agent PRs, so a merge and its PR at least carry different actors today — but `protect-main`'s required approvals are still stuck at 0 for the reason #42 already names, and nothing here gives the watchdog an actual review to check. **→ Backlog**
+- No Jira write for an auto-merge in v1 (ADR-028's Fork point 3) — the merge record is `factory/auto-merge` alone. Extending the existing PR-merged → Jira-transition path to watchdog-authored merges is left for later. Filed as [factory-shop#35](https://github.com/karlbaria/factory-shop/issues/35). **→ Backlog**
+- `watchdog.yml` is self-contained to `factory-shop`, not a reusable/callable workflow (ADR-028's Fork point 1) — onboarding a second app repo the same way means copying it, not calling it. **→ Backlog**
 - [factory-shop#27](https://github.com/karlbaria/factory-shop/issues/27) — `cdk-nag`'s `AwsSolutionsChecks` never inspects a bucket's resource-policy content, only its `BlockPublicAccess` flags (§5, above); a correctly-targeted `AwsSolutions-S2` suppression removes cdk-nag from the picture entirely regardless of how broad the resulting public grant is. Investigation only, not fixed this task.
 
 ## Housekeeping: removed the unused Linear feature (#53)
@@ -791,26 +793,26 @@ The upstream integ, deploy and Documentation workflows are disabled on the fork.
 
 - ~~[#62](https://github.com/karlbaria/autonomous-agents-factory/issues/62): enforce a workflow's `allowed_tools` with a Cedar hard-deny.~~ Done in #68 (§9).
 - ~~[#69](https://github.com/karlbaria/autonomous-agents-factory/issues/69): run JS/TS review probes and report probes that can't run (§10).~~ Done in #70 (§11).
-- **Probe quality without Bash.** The owner will compare the invalid-probe rate of an adversarial run with recent runs. If it rises sharply, the fix is a narrow allowance (for example, one `py_compile` check), not general Bash. The first case (a Python probe that built its path from `__file__`, [#74](https://github.com/karlbaria/autonomous-agents-factory/issues/74)) was fixed in #76 (§13).
-- **No "accept edits as baseline" for research pages.** Once a human edits a factory page, every later run skips it with `human_edit_detected`. There's no way to tell the factory "take the current version as the new baseline and keep updating". Task 15's Revise flow needs that for planning docs anyway.
+- **Probe quality without Bash.** The owner will compare the invalid-probe rate of an adversarial run with recent runs. If it rises sharply, the fix is a narrow allowance (for example, one `py_compile` check), not general Bash. The first case (a Python probe that built its path from `__file__`, [#74](https://github.com/karlbaria/autonomous-agents-factory/issues/74)) was fixed in #76 (§13). **→ Backlog**
+- **No "accept edits as baseline" for research pages.** Once a human edits a factory page, every later run skips it with `human_edit_detected`. There's no way to tell the factory "take the current version as the new baseline and keep updating". Task 15's Revise flow needs that for planning docs anyway. **→ Backlog**
 - ~~**Workflow selection from Slack (§6).** Research tasks are API/CLI-only until Slack can choose a workflow.~~ Done in [#83](https://github.com/karlbaria/autonomous-agents-factory/pull/83) (Task 15 PR 1).
-- **A held task's question isn't visible for CLI/API tasks.** `bgagent status` omits it, and an auto-tracked Jira card gets a generic "task completed" comment and stays In Progress. Fix both together: the comment should carry the question, and the card should read as waiting for input.
-- **`bgagent status` shows the last call's cost and turns,** not the task totals.
-- **The adversarial reviewer returned READY on a diff that invented a feature (§13);** watch for repeats.
+- **A held task's question isn't visible for CLI/API tasks.** `bgagent status` omits it, and an auto-tracked Jira card gets a generic "task completed" comment and stays In Progress. Fix both together: the comment should carry the question, and the card should read as waiting for input. **→ Backlog**
+- **`bgagent status` shows the last call's cost and turns,** not the task totals. **→ Backlog**
+- **The adversarial reviewer returned READY on a diff that invented a feature (§13);** watch for repeats. **→ Backlog**
 - ~~**Deterministic merge gate for flagged PRs** (`flag_concern` tool → `needs-human` label → watchdog skip): in Task 15 PR 3's scope.~~ Done in [#86](https://github.com/karlbaria/autonomous-agents-factory/pull/86) and [factory-shop#53](https://github.com/karlbaria/factory-shop/pull/53) (Task 15 §7).
-- **Optional: path-filtered CI for agent-only PRs,** if the ~15-minute build becomes a bottleneck.
-- **Reviewer findings JSON sometimes fails to parse (invalid escape),** which forces a NOT_READY round on a correct diff (~$0.20 extra on the Task 15 PR 1 coding demo). Watch for repeats; fix the parser or the prompt if it happens again.
-- **factory-shop watchdog only sweeps on build/status events,** so removing `needs-human` doesn't trigger a merge. Merge by hand, or add a `pull_request` `labeled`/`unlabeled` trigger later.
-- **factory-shop's `.github/scripts` tests (`node --test`) don't run in its build or CI.**
-- **Onboarded-repo filter for Slack repo detection** (needs events-Lambda read access to RepoConfig). Deferred from [#92](https://github.com/karlbaria/autonomous-agents-factory/issues/92) (Task 15 §12).
-- **Screenshot links on auto-tracked (Slack/CLI) Jira cards,** if missing.
-- **React Router v7 future-flag warnings in factory-shop tests.**
+- **Optional: path-filtered CI for agent-only PRs,** if the ~15-minute build becomes a bottleneck. **→ Backlog**
+- **Reviewer findings JSON sometimes fails to parse (invalid escape),** which forces a NOT_READY round on a correct diff (~$0.20 extra on the Task 15 PR 1 coding demo). Watch for repeats; fix the parser or the prompt if it happens again. **→ Backlog**
+- **factory-shop watchdog only sweeps on build/status events,** so removing `needs-human` doesn't trigger a merge. Merge by hand, or add a `pull_request` `labeled`/`unlabeled` trigger later. **→ Backlog**
+- **factory-shop's `.github/scripts` tests (`node --test`) don't run in its build or CI.** **→ Backlog**
+- **Onboarded-repo filter for Slack repo detection** (needs events-Lambda read access to RepoConfig). Deferred from [#92](https://github.com/karlbaria/autonomous-agents-factory/issues/92) (Task 15 §12). **→ Backlog**
+- **Screenshot links on auto-tracked (Slack/CLI) Jira cards,** if missing. **→ Backlog**
+- **React Router v7 future-flag warnings in factory-shop tests.** **→ Backlog**
 - ~~**Probes should test through public entry points** (render the app at a route, or call the HTTP API), not internal modules, to cut false probe failures.~~ Done in [#106](https://github.com/karlbaria/autonomous-agents-factory/pull/106) (Task 15 §15).
-- **Flaky web-console timing tests** (`NewTaskPage` 'checks the form before sending anything', `TaskDetailPage` 'keeps fetching briefly after a task finishes') each failed once and passed on rerun. The `TaskDetailPage` failure was in a local `mise run build` on the #106 branch (2026-11-26). The `NewTaskPage` failure isn't in the logs reviewed for this entry.
-- **[#108](https://github.com/karlbaria/autonomous-agents-factory/issues/108) npm tar:** re-check monthly.
-- **[#109](https://github.com/karlbaria/autonomous-agents-factory/issues/109) Node 26 migration** before 2027-01-08.
-- **Watchdog: re-read the inherited hold just before merging** (Task 15 §14).
-- **Live-verify chain inheritance** (flag request in the story text, not the technical notes) (Task 15 §14).
+- **Flaky web-console timing tests** (`NewTaskPage` 'checks the form before sending anything', `TaskDetailPage` 'keeps fetching briefly after a task finishes') each failed once and passed on rerun. The `TaskDetailPage` failure was in a local `mise run build` on the #106 branch (2026-11-26). The `NewTaskPage` failure isn't in the logs reviewed for this entry. **→ Backlog**
+- **[#108](https://github.com/karlbaria/autonomous-agents-factory/issues/108) npm tar:** re-check monthly. **→ Backlog**
+- **[#109](https://github.com/karlbaria/autonomous-agents-factory/issues/109) Node 26 migration** before 2027-01-08. **→ Backlog**
+- **Watchdog: re-read the inherited hold just before merging** (Task 15 §14). **→ Backlog**
+- **Live-verify chain inheritance** (flag request in the story text, not the technical notes) (Task 15 §14). **→ Backlog**
 
 ## Task 15: Feature-planning workflow — PR 1 (Slack intent routing + read-only planning)
 
