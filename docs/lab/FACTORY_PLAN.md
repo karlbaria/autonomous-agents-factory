@@ -492,13 +492,110 @@ Track A (Task 3 → 4 → 5) runs first, then the MVP — the delivery factory (
 
 ## Backlog
 
-- **Weekly Confluence digest:** a weekly page of what the factory shipped and learned.
+The one list of everything not yet done ([#111](https://github.com/karlbaria/autonomous-agents-factory/issues/111), 2026-12-10). It replaces the per-task "Open items" lists in [LAB_LOG.md](./LAB_LOG.md), which stay there as history. "LAB_LOG Task N" means that task's section in LAB_LOG; "§N" is a numbered subsection. The deferred tasks above (Tasks 6–12, 15.1 and 17.5) are listed here too, one line each, with their plans kept in place.
+
+### Safety and security
+
+- **Security checks for agent-written code.** Do this before the store's backend milestone. Today a one-line "review for security" is all that covers app code.
+  - **(a) Scans in factory-shop's CI**, credential-free and part of `build`, so a failing scan blocks auto-merge: gitleaks (secrets); semgrep or ruff `S` rules for app code (for example XSS through `dangerouslySetInnerHTML`, `eval`, SQL built from strings, unsafe deserialisation); osv-scanner or `npm audit` (dependencies).
+  - **(b) An application-security checklist in the adversarial reviewer prompt** (`agent/src/review/prompts.py`), like the infrastructure one: input validation; output encoding and XSS; authentication and authorisation on endpoints; secrets in code; unsafe storage of personal data; new external calls. Each is an automatic major finding when the diff touches it.
+- **The agent's own GitHub identity ([#42](https://github.com/karlbaria/autonomous-agents-factory/issues/42)).** The agent pushes and opens PRs with the owner's PAT, so `protect-main`'s required approvals stay at 0, and the watchdog has no real review to check (LAB_LOG Tasks 16, 17).
+- **Branch protection on this fork's `main`.** None today: the protection API returns 404, and there are no rulesets. Decide whether to require the `build` check and a review, or to accept solo-owner merges (LAB_LOG Task 1). This depends on #42 for reviews.
+- **Least-privilege CDK bootstrap (ADR-002).** The account's `CDKToolkit` is the vanilla default, with an `AdministratorAccess` execution role. Use a scoped bootstrap with its own qualifier before team use (LAB_LOG Task 2).
 - **Read-only AWS profile for investigations:** a profile scoped to read and describe calls, used instead of `factory-base` for read-only checks.
-- **Task 17.5, shared delivery gates:** deferred until a second app repo needs auto-merge or deploys (Task 17.5 above).
-- **Node 24 GitHub Actions:** bump the actions to Node 24-compatible versions ([factory-shop#34](https://github.com/karlbaria/factory-shop/issues/34)).
-- **Auto-merge not recorded on the Jira card:** watchdog merges don't reach the linked Jira issue ([factory-shop#35](https://github.com/karlbaria/factory-shop/issues/35)).
-- **Slack bot name is hardcoded:** Slack reply text says "Shoof"; the bot name should be a setting ([#9](https://github.com/karlbaria/autonomous-agents-factory/issues/9)).
-- **"Accept edits as baseline" for research pages:** once a human edits a factory page, every later run skips it with `human_edit_detected`; add a way to take the current version as the new baseline.
-- **Probe quality without Bash:** watch the probe writer's invalid-probe rate since #68 removed its Bash ([#74](https://github.com/karlbaria/autonomous-agents-factory/issues/74)).
-- **Bare repo names in Slack:** resolve `@Jarvis … for factory-shop` against the onboarded repos (a unique match only); today Slack needs `owner/repo` or the channel default ([#82](https://github.com/karlbaria/autonomous-agents-factory/issues/82) Deferred).
-- **Flip `feature-planning-v1` to `requires_repo: true`:** planning always has a repo, but only a `requires_repo: false` knowledge workflow takes the read-only context-clone path today; the flip needs a knowledge-path routing change in `agent/src/pipeline.py` ([#82](https://github.com/karlbaria/autonomous-agents-factory/issues/82) Deferred).
+- **npm's bundled `tar` in the agent image ([#108](https://github.com/karlbaria/autonomous-agents-factory/issues/108)).** Trivy finds 22 HIGH CVEs in `tar` 7.5.22, bundled inside npm. No npm release bundles a fixed `tar`, so there's no ignore and `agent:security:image` fails. Re-check monthly; the image picks up the fix through `npm@latest` (LAB_LOG Task 15 §16).
+- **New `css-what` advisories (found 2026-12-10, no issue yet).** `security:deps` fails again on `main`: GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4 and GHSA-9j36-46c5-8qff (all medium) in `css-what` 6.2.2 and 7.0.0 (`yarn.lock`) and 6.2.2 (Forge `package-lock.json`). They're fixed in 8.1.0; handle them the same way as #107.
+- **Rolling security-suite issue ([#77](https://github.com/karlbaria/autonomous-agents-factory/issues/77)).** The scheduled suite comments there when an ignore is within 21 days of expiry. The next expiries are the two minimatch ignores on 2027-01-08 (see #109 below).
+
+### Planning (PRD and design)
+
+- **Consistent PRD and design questions.** Question topics and counts varied between runs of the same request.
+  - Give the PRD a fixed product checklist to go through: scope, who can use it, limits, empty and error states, persistence, existing data, user-visible edge cases, out of scope.
+  - Ask only where a different answer would change a story or an acceptance criterion. Otherwise, record the default in a new editable "Assumptions" section.
+  - Ask at most 5 questions, highest impact first, each tagged with its checklist item.
+  - The design's "Questions for the PM" covers only items the PRD left open, naming the blocked story; otherwise it says "None.".
+  - Parser checks in Approve PRD and Start.
+  - A consistency check that runs one request 3–5 times.
+- **Can a PM's design edit be lost before filing?** Check before more builds. In the flagged-story rehearsal, a line added to S1's technical notes didn't reach the coder: compare the design page with SHOP-68 (LAB_LOG Task 15 §14).
+- **"Accept edits as baseline"** for factory pages. Once a human edits a page, every later run skips it with `human_edit_detected`. Revise needs the same for planning docs (LAB_LOG Task 14).
+- **Revise, chat shaping, thread-reply routing and the reminder/expiry sweep.** Deferred because PMs edit in Confluence and open questions live in the page ([#82](https://github.com/karlbaria/autonomous-agents-factory/issues/82) Deferred; LAB_LOG Task 15 §7).
+- **A named engineer approver for the technical design:** a per-repo setting, so that Start also needs that person's click. It builds on 3c's session and requester check (#82 Deferred).
+- **Flip `feature-planning-v1` to `requires_repo: true`.** Planning always has a repo, but today only a `requires_repo: false` knowledge workflow takes the read-only context-clone path. The flip needs a knowledge-path routing change in `agent/src/pipeline.py` (#82 Deferred).
+- **Task 15.1, architecture standards from Confluence:** a mapped standards page per repo, read-only, as agent context (deferred; plan above).
+
+### Review and probes
+
+- **Probe quality without Bash ([#74](https://github.com/karlbaria/autonomous-agents-factory/issues/74)).** Watch the invalid-probe rate since #68 removed the probe writer's Bash. If it rises sharply, allow one narrow check (for example `py_compile`), not general Bash (LAB_LOG Task 14).
+- **Probes through public entry points: watch the live results.** In the first bag build after #106, the bag probes imported `getProducts` from `store/catalog.js` without the required reason comment (LAB_LOG Task 15 §15).
+- **The adversarial reviewer returned READY on a diff that invented a feature.** Watch for repeats (LAB_LOG Task 14 §13).
+- **Reviewer findings JSON sometimes fails to parse** (invalid escape), which forces a NOT_READY round on a correct diff. About $0.20 extra once. Fix the parser or the prompt if it happens again (LAB_LOG Task 14).
+- **`on_unresolved: fail` has never run live;** it's covered only by mocked tests (LAB_LOG Task 5).
+- **Evals and independent checkers (Tasks 7–11, deferred; plans above):**
+  - Task 7, a test author before any code exists;
+  - Task 8, coder eval (organic defects are hard to provoke: Task 5's demo needed a hand-seeded flaw);
+  - Task 9, reviewer eval;
+  - Task 10, a non-Claude reviewer backend;
+  - Task 11, the promotion gate that needs those evals.
+
+### Orchestration and merge
+
+- **Watchdog: re-read the inherited hold just before merging.** This is the known small gap left by #104 (LAB_LOG Task 15 §14).
+- **Live-verify chain inheritance of `needs-human`.** #104's tests cover it, but it hasn't been seen live. Put the flag request in the story text, not the technical notes (LAB_LOG Task 15 §14).
+- **The watchdog sweeps only on build and status events,** so removing `needs-human` doesn't trigger a merge. Add a `pull_request` `labeled`/`unlabeled` trigger, or keep merging by hand (LAB_LOG Task 14).
+- **The fixer can push to an already-merged integration branch.** After factory-shop#75 merged, the integration fixer pushed `e9e36a5` and `4fbf939`, which never reached `main` (#82 Deferred, [#103](https://github.com/karlbaria/autonomous-agents-factory/issues/103)).
+- **Auto-close `factory-stacked` PRs whose commits are already in `main`** (#82 Deferred).
+- **`ensure_pr` appends to a CLOSED PR** for the branch instead of opening a fresh one ([#22](https://github.com/karlbaria/autonomous-agents-factory/issues/22)).
+- **Task 17.5, shared delivery gates (`factory-workflows`).** Deferred until a second app repo needs auto-merge or deploys. Today `watchdog.yml` is copied per repo, not called (LAB_LOG Task 17; plan above).
+
+### Slack and Jira experience
+
+- **Slack updates for the PM.** Post each preview screenshot and the final result ("Merged"; "Held — needs a human", with the reason; "Failed") in the originating Slack thread. This merges #82 Deferred's "post the build's final result in the Slack thread" and the screenshot-to-Slack idea.
+- **Bare repo names in Slack.** Resolve `@Jarvis … for factory-shop` against the onboarded repos (a unique match only); today Slack needs `owner/repo` or the channel default. The detection filter needs the events Lambda to have read access to RepoConfig (#82 Deferred; [#92](https://github.com/karlbaria/autonomous-agents-factory/issues/92); LAB_LOG Task 15 §12).
+- **Private Slack channels** (`message.groups` / `groups:history`) (#82 Deferred).
+- **A held task's question isn't visible for CLI and API tasks.** `bgagent status` omits it, and an auto-tracked Jira card gets a generic "task completed" comment and stays In Progress. Fix both: the comment should carry the question, and the card should read as waiting for input (LAB_LOG Task 14).
+- **Auto-merges aren't recorded on the Jira card.** Watchdog merges don't reach the linked issue ([factory-shop#35](https://github.com/karlbaria/factory-shop/issues/35); LAB_LOG Task 17).
+- **SHOP's Jira workflow has no review-status column,** so the PR-opened transition lands on In Progress. Owner step: add the column, or confirm it now exists (LAB_LOG Task 13 PR 2).
+- **The Slack bot name is hardcoded.** Reply text says "Shoof" and `/bgagent`; the name should come from the installed app ([#9](https://github.com/karlbaria/autonomous-agents-factory/issues/9); LAB_LOG Task 2b).
+- **The OAuth callback page says "Linear authorized"** for every integration, including Jira ([#10](https://github.com/karlbaria/autonomous-agents-factory/issues/10); LAB_LOG Task 2b continued).
+
+### Screenshots and previews
+
+- **Better preview screenshots.** Today only `/` is captured, so a feature like the shopping bag isn't visible.
+  - The coder names the pages to capture in a fixed PR-body section (relative paths on the preview host only), with the diff's routes (`agent/src/review/routes.py`) as the fallback.
+  - Later: scripted views from a fixed allowlist of user actions (go to, click by role or label, select, type), with a security review.
+  - Includes multi-page capture, a before/after comparison, and screenshot links on auto-tracked (Slack and CLI) Jira cards (LAB_LOG Task 14).
+- **The Amplify single-page-app rewrite exists only in the console.** factory-shop's repo doesn't hold it, so a new app or environment loses deep links until it's set by hand (LAB_LOG Task 15 §13).
+
+### Store (factory-shop)
+
+- **Store milestone: the real catalog backend.** Deploy the API and swap the store's data source from bundled demo data; today `factory-shop-backend`'s `ProductsTable` is unused. The security checks above come first (LAB_LOG Task 16).
+- **`demo-reset.sh`:** a one-command reset to `demo-baseline` that removes the store folders before restoring them from the tag. Restoring from a tag doesn't delete files added since (LAB_LOG Task 15 §14).
+- **Node 24 GitHub Actions.** Bump factory-shop's actions off Node 20 ([factory-shop#34](https://github.com/karlbaria/factory-shop/issues/34); LAB_LOG Task 16).
+- **factory-shop's `.github/scripts` tests (`node --test`) don't run** in its build or CI (LAB_LOG Task 14).
+- **React Router v7 future-flag warnings** in factory-shop tests (LAB_LOG Task 14).
+
+### Platform and dependencies
+
+- **Node 26 migration ([#109](https://github.com/karlbaria/autonomous-agents-factory/issues/109)), before 2027-01-08.** Move the 59 Lambda functions to `nodejs26.x`, then take `aws-cdk-lib` ≥ 2.278.0 and CDK CLI ≥ 2.1149.0 and delete the two minimatch ignores in `osv-scanner.toml`, which expire that day (LAB_LOG Task 15 §16).
+- **CloudFormation's 500-resource limit.** The root stack's template has 470 resources (synth of `main`, 2026-12-09). It was 475 before #53 removed Linear (−35). Plan a nested-stack split before it's urgent (LAB_LOG Task 16; [#53](https://github.com/karlbaria/autonomous-agents-factory/issues/53)).
+- **Task 6, observability for the new stages:** a `task_span` per stage and per round (deferred; plan above).
+
+### Task 15 extras
+
+Decide each one after the planning flow has been used:
+
+- `ask <question> about <url>`;
+- `review <url>` (comments on the Confluence page);
+- plan from a Slack thread;
+- Confluence-native actions (the ••• menu, later `@Jarvis` in page comments).
+
+### Docs and tooling
+
+- **`bgagent status` cost is incomplete.** It shows the last call's cost and turns, not the task totals, and it leaves out the probe writer and the reviewer: $2.63 in status against $7.31 in the PR bodies on the recorded bag run (LAB_LOG Task 14).
+- **Task 12, cost report and a backlog for team use:** cost by workflow, stage and model (deferred; plan above).
+- **Weekly Confluence digest:** a weekly page of what the factory shipped and learned.
+- **Flaky web-console timing tests:** `NewTaskPage` "checks the form before sending anything" and `TaskDetailPage` "keeps fetching briefly after a task finishes" each failed once and passed on rerun (LAB_LOG Task 14).
+- **Optional: path-filtered CI for agent-only PRs,** if the ~15-minute build becomes a bottleneck (LAB_LOG Task 14).
+- **Housekeeping.**
+  - Close [#26](https://github.com/karlbaria/autonomous-agents-factory/issues/26) (Task 13, done) and [#8](https://github.com/karlbaria/autonomous-agents-factory/issues/8): picomatch, `security:deps` clean on `main` since #110.
+  - Close the four 2026-11-19 demo PRs still open on factory-sandbox-py (#60, #61, #63, #64).
